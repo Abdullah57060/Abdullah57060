@@ -45,6 +45,22 @@
   }
 
   /* ---------------- Modal ---------------- */
+  /* In-page confirm dialog (native confirm/alert are blocked in sandboxed hosts). */
+  function ask(message, okLabel = "OK") {
+    return new Promise((resolve) => {
+      openModal(`<p style="margin:8px 40px 20px 0">${esc(message)}</p>
+        <div class="row"><span class="spacer"></span><button class="btn" id="ask-no">Cancel</button><button class="btn primary" id="ask-yes">${esc(okLabel)}</button></div>`);
+      $("#ask-yes").onclick = () => { closeModal(); resolve(true); };
+      $("#ask-no").onclick = () => { closeModal(); resolve(false); };
+    });
+  }
+  function toast(message) {
+    const t = document.createElement("div");
+    t.className = "toast"; t.textContent = message;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 4000);
+  }
+
   function openModal(html) { $("#modal-body").innerHTML = html; $("#modal").classList.remove("hidden"); }
   function closeModal() {
     if ($("#modal").classList.contains("hidden")) return;
@@ -119,7 +135,7 @@
     }));
     $$("[data-del]").forEach((btn) => btn.onclick = async (e) => {
       e.stopPropagation();
-      if (!confirm("Delete this book from your library?")) return;
+      if (!(await ask("Delete this book from your library?", "Delete"))) return;
       await PT.Store.deleteBook(btn.dataset.del);
       state.books = state.books.filter((b) => b.id !== btn.dataset.del);
       renderLibrary();
@@ -153,10 +169,10 @@
       <p class="muted small">Tip: lines starting with “Chapter 1”, “Part 2”, “Section 3”… are detected as chapters automatically.</p>
       <div class="row"><input type="text" id="p-title" placeholder="Title" style="flex:2"><input type="text" id="p-author" placeholder="Author (optional)" style="flex:1"></div>
       <p><textarea id="p-text" placeholder="Paste chapter or book text here…"></textarea></p>
-      <div class="row"><span class="spacer"></span><button class="btn primary" id="p-save">Add to library</button></div>`);
+      <div class="row"><span class="small" id="p-msg" style="color:var(--danger)"></span><span class="spacer"></span><button class="btn primary" id="p-save">Add to library</button></div>`);
     $("#p-save").onclick = async () => {
       const text = $("#p-text").value;
-      if (S.wordCount(text) < 30) { alert("Please paste at least a paragraph of text."); return; }
+      if (S.wordCount(text) < 30) { $("#p-msg").textContent = "Please paste at least a paragraph of text."; return; }
       closeModal();
       await addBook({ title: $("#p-title").value.trim() || "Pasted notes", author: $("#p-author").value.trim(), text });
     };
@@ -164,7 +180,7 @@
 
   async function addBook(data) {
     const book = PT.Importer.makeBook(data);
-    try { await PT.Store.saveBook(book); } catch (e) { alert("Could not save the book permanently in this browser; it is available for this session only."); }
+    try { await PT.Store.saveBook(book); } catch (e) { toast("Could not save the book permanently in this browser; it is available for this session only."); }
     state.books.splice(PT.STARTER_BOOKS.length, 0, book);
     location.hash = "#/book/" + encodeURIComponent(book.id) + "/0";
   }
@@ -549,8 +565,8 @@
     }
     $("#st-save").onclick = () => { PT.Store.setApiKey($("#st-key").value.trim()); $("#st-msg").textContent = "Saved. Open any chapter → AI Tutor tab."; };
     $("#st-clear").onclick = () => { PT.Store.setApiKey(""); $("#st-key").value = ""; $("#st-msg").textContent = "Key removed."; };
-    $("#st-reset").onclick = () => {
-      if (!confirm("Reset reading progress and your exercise programme?")) return;
+    $("#st-reset").onclick = async () => {
+      if (!(await ask("Reset reading progress and your exercise programme?", "Reset"))) return;
       localStorage.removeItem("pt.progress"); localStorage.removeItem("pt.programme"); updateProgCount();
       $("#st-reset").textContent = "Done";
     };

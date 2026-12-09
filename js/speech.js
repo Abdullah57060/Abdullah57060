@@ -44,7 +44,7 @@
 
   /* sections: [{label, text}] */
   function play(sections) {
-    if (!synth) { alert("Audio narration is not supported in this browser."); return; }
+    if (!synth) return;
     stop();
     queue = [];
     sections.forEach((s) => {

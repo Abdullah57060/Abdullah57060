@@ -28,7 +28,9 @@ Always remind that the content is educational and not a substitute for an in-per
       ? `Answer this question about the chapter: ${question}`
       : MODES[mode] || MODES.explain;
 
-    const res = await fetch(ENDPOINT, {
+    let res;
+    try {
+      res = await fetch(ENDPOINT, {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -49,7 +51,10 @@ Always remind that the content is educational and not a substitute for an in-per
           content: `<book title="${bookTitle}">\n<chapter title="${chapterTitle}">\n${text}\n</chapter>\n</book>\n\n${task}`
         }]
       })
-    });
+      });
+    } catch (netErr) {
+      throw new Error("Couldn't reach the Claude API from this page. If you're viewing the app inside a hosted preview, network calls are blocked there; open your own copy of the app (see README) to use the AI tutor.");
+    }
 
     if (!res.ok) {
       let msg = res.status + " " + res.statusText;
