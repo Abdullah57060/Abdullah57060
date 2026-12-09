@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PT Library — Physical Therapy Learning App</title>
+  <meta name="claude:search" content="A physical therapy study app with a book library that summarises chapters, explains technical terms, quizzes the reader and reads content aloud. Includes a searchable exercise library with audio instructions and a home programme builder, plus a differential diagnosis checklist that ranks conditions and flags red flags. Clean teal interface with cards and tabs, similar to a physiotherapy textbook companion or rehab reference app.">
+  <meta name="description" content="Physical therapy library: explain any book with summaries, audio narration, an exercise library and a differential diagnosis tool.">
+  <meta name="theme-color" content="#0f766e">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%230f766e'/><text x='50' y='66' font-size='46' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'>PT</text></svg>">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a href="#/library" class="brand"><span class="logo">PT</span><span>PT Library</span></a>
+    <nav class="tabs" id="tabs">
+      <a href="#/library" data-tab="library">📚 Library</a>
+      <a href="#/exercises" data-tab="exercises">🏋️ Exercises</a>
+      <a href="#/diagnosis" data-tab="diagnosis">🩺 Diagnosis</a>
+      <a href="#/programme" data-tab="programme">📋 My Programme <span class="badge" id="prog-count"></span></a>
+      <a href="#/settings" data-tab="settings">⚙️ Settings</a>
+    </nav>
+  </header>
+
+  <main id="view" class="view" tabindex="-1"></main>
+
+  <div id="player" class="player hidden" role="region" aria-label="Audio player">
+    <div class="player-info"><span class="pulse"></span><span id="player-label">Ready</span></div>
+    <div class="player-controls">
+      <button id="pl-prev" title="Back">⏮</button>
+      <button id="pl-pause" title="Pause / resume">⏸</button>
+      <button id="pl-next" title="Skip">⏭</button>
+      <button id="pl-stop" title="Stop">⏹</button>
+      <label class="rate">Speed
+        <select id="pl-rate">
+          <option value="0.8">0.8×</option><option value="1">1×</option><option value="1.2">1.2×</option><option value="1.5">1.5×</option><option value="1.8">1.8×</option>
+        </select>
+      </label>
+    </div>
+    <div class="player-progress"><div id="pl-bar"></div></div>
+  </div>
+
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card"><button class="modal-close" id="modal-close" aria-label="Close">✕</button><div id="modal-body"></div></div>
+  </div>
+
+  <footer class="foot">Educational tool — not a substitute for assessment by a qualified clinician. In an emergency call your local emergency number.</footer>
+
+  <script src="js/data/exercises.js"></script>
+  <script src="js/data/conditions.js"></script>
+  <script src="js/data/glossary.js"></script>
+  <script src="js/data/books.js"></script>
+  <script src="js/data/evidence.js"></script>
+  <script src="js/summarizer.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/speech.js"></script>
+  <script src="js/importer.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
