@@ -1,0 +1,112 @@
+/* Optional AI tutor. Calls the Claude Messages API directly from the browser with the
+   user's own API key (stored only in this browser's localStorage). Raw fetch is used
+   because this is a no-build static app with no bundler for the SDK. */
+(function () {
+  const PT = (window.PT = window.PT || {});
+  const ENDPOINT = "https://api.anthropic.com/v1/messages";
+  const MODEL = "claude-opus-5-5";
+
+  const SYSTEM = `You are an expert physical therapy educator and clinical tutor inside a "Physical Therapy Library" app.
+You explain textbook content to physiotherapy students, clinicians and patients.
+Write in clear, warm, plain language; define every technical term the first time you use it.
+Use short Markdown sections with headings (##), bullet points and **bold** key terms. No tables.
+Base your explanation on the provided text; when you add widely accepted clinical knowledge, say so.
+Always remind that the content is educational and not a substitute for an in-person assessment when giving clinical advice.`;
+
+  const MODES = {
+    explain: "Explain this chapter simply, as if teaching a first-year physiotherapy student. Include: ## Big picture, ## Explained step by step, ## Key terms in plain words, ## Remember this (3–5 bullets).",
+    clinical: "Turn this chapter into clinical application. Include: ## Clinical reasoning, ## Assessment (history, special tests, outcome measures), ## Differential diagnosis to consider (with distinguishing features), ## Treatment & exercise prescription (with dosage), ## Red flags & when to refer.",
+    patient: "Rewrite the key messages of this chapter for a patient with no medical background, at about a 12-year-old reading level. Include: ## What this means for you, ## What you can do (simple exercises and advice), ## When to get help.",
+    exam: "Create exam revision material from this chapter: ## 10 multiple-choice questions (4 options each, mark the answer and explain why), ## 3 short clinical case questions with model answers.",
+    audio: "Write a friendly spoken audio-lesson script (about 400–600 words) that teaches this chapter. No Markdown, no headings, no bullet points — just natural spoken paragraphs that will be read aloud."
+  };
+
+  async function stream({ chapterTitle, bookTitle, text, mode, question, onText }) {
+    const key = PT.Store.getApiKey();
+    if (!key) throw new Error("Add your Claude API key in Settings to use the AI tutor.");
+    const task = question
+      ? `Answer this question about the chapter: ${question}`
+      : MODES[mode] || MODES.explain;
+
+    const res = await fetch(ENDPOINT, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": key,
+        "anthropic-version": "2026-10-21",
+        "anthropic-beta": "server-side-fallback-2026-07-01",
+        "anthropic-dangerous-direct-browser-access": "true"
+      },
+      body: JSON.stringify({
+        model: MODEL,
+        max_tokens: 16000,
+        stream: true,
+        output_config: { effort: "medium" },
+        fallbacks: "default",
+        system: SYSTEM,
+        messages: [{
+          role: "user",
+          content: `<book title="${bookTitle}">\n<chapter title="${chapterTitle}">\n${text}\n</chapter>\n</book>\n\n${task}`
+        }]
+      })
+    });
+
+    if (!res.ok) {
+      let msg = res.status + " " + res.statusText;
+      try { const j = await res.json(); msg = (j.error && j.error.message) || msg; } catch (_) {}
+      if (res.status === 401) msg = "Invalid API key. Check it in Settings.";
+      if (res.status === 429) msg = "Rate limited — please wait a moment and try again.";
+      throw new Error(msg);
+    }
+
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "", full = "", stopReason = null;
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let nl;
+      while ((nl = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, nl).trim();
+        buf = buf.slice(nl + 1);
+        if (!line.startsWith("data:")) continue;
+        let ev;
+        try { ev = JSON.parse(line.slice(5)); } catch (_) { continue; }
+        if (ev.type === "content_block_delta" && ev.delta && ev.delta.type === "text_delta") {
+          full += ev.delta.text;
+          onText && onText(full);
+        } else if (ev.type === "message_delta" && ev.delta) {
+          stopReason = ev.delta.stop_reason || stopReason;
+        } else if (ev.type === "error") {
+          throw new Error((ev.error && ev.error.message) || "Stream error");
+        }
+      }
+    }
+    if (stopReason === "refusal") throw new Error("The AI declined this request. Try a different chapter or question.");
+    if (stopReason === "max_tokens") full += "\n\n*(Response was cut off — try a smaller section.)*";
+    return full;
+  }
+
+  /* Very small Markdown renderer (headings, bullets, numbered lists, bold, italics). Input is escaped first. */
+  function md(src) {
+    const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/(^|[^*])\*(?!\s)(.+?)\*/g, "$1<em>$2</em>");
+    const out = [];
+    let list = null;
+    const close = () => { if (list) { out.push(`</${list}>`); list = null; } };
+    for (const raw of src.split("\n")) {
+      const line = raw.trimEnd();
+      let m;
+      if ((m = line.match(/^(#{1,4})\s+(.*)/))) { close(); const l = Math.min(4, m[1].length + 1); out.push(`<h${l}>${inline(m[2])}</h${l}>`); }
+      else if ((m = line.match(/^\s*[-*•]\s+(.*)/))) { if (list !== "ul") { close(); out.push("<ul>"); list = "ul"; } out.push(`<li>${inline(m[1])}</li>`); }
+      else if ((m = line.match(/^\s*\d+[.)]\s+(.*)/))) { if (list !== "ol") { close(); out.push("<ol>"); list = "ol"; } out.push(`<li>${inline(m[1])}</li>`); }
+      else if (!line.trim()) { close(); }
+      else { close(); out.push(`<p>${inline(line)}</p>`); }
+    }
+    close();
+    return out.join("\n");
+  }
+
+  PT.AI = { stream, md, MODES, hasKey: () => !!PT.Store.getApiKey() };
+})();

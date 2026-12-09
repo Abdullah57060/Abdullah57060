@@ -1,0 +1,64 @@
+# PT Library: Physical Therapy Learning App
+
+A browser-based physical therapy library that **explains any book** and includes an **exercise library** and a **differential diagnosis tool**. It has no build step and no server, so you can open it or host it as static files.
+
+## Features
+
+### 📚 Library: explain any book
+- Comes with three starter books: low back pain, the shoulder, and knee rehabilitation.
+- **Add your own books:** upload a PDF, TXT, Markdown or HTML file, drag and drop a file, or paste text. Lines like "Chapter 1", "Part 2" or "Section 3" are detected as chapters. Text without headings is split into parts of about 1,500 words.
+- For every chapter, the app produces these offline (no AI needed):
+  - **Summary:** the chapter's most important sentences, with the main topics.
+  - **Key points:** the recommendations and key facts.
+  - **Explanation:** a plain-language glossary of the technical terms the chapter uses. Terms are also underlined in the text, and hovering shows their meaning.
+  - **Quiz:** fill-in-the-blank questions with checking.
+  - **Exercises & Dx:** links to the exercises and conditions the chapter mentions.
+  - **Audio:** spoken narration of the summary, key points, term explanations or whole chapter. It has pause, skip and speed controls, and you can choose the voice.
+- Your reading progress is tracked per chapter.
+
+### ✨ AI Tutor (optional)
+Add a Claude API key in **Settings** to get in-depth explanations of any chapter:
+*Explain simply*, *Clinical application*, *Patient-friendly*, *Exam revision*, a spoken *Audio lesson*, and free-form questions. The key is stored only in your browser and sent only to the Claude API. Everything else in the app works without a key.
+
+### 🏋️ Exercise library
+- 48 exercises covering 9 body regions, each with steps, coaching cues, dosage, precautions and target muscles.
+- Search, plus filters by region and type.
+- Audio instructions for each exercise.
+- **My Programme:** build a home exercise programme, edit dosages and notes, listen to a guided session, or print it.
+
+### 🩺 Differential diagnosis
+- Choose a body region and tick the symptoms and findings. Conditions are ranked by weighted feature matching.
+- **Red-flag alerts**, for example cauda equina, fracture, DVT, septic joint or myelopathy.
+- For each condition: the supporting findings, what to ask or check next, special tests, management, and linked exercises.
+- 51 conditions are included.
+
+> ⚠️ **This is an educational tool.** It does not replace assessment by a qualified clinician.
+
+## Run it
+
+```bash
+python3 -m http.server 8000
+# then open http://localhost:8000
+```
+
+Opening `index.html` directly also works for most features. To import a PDF, the app needs internet access the first time, because it loads `pdf.js` from a CDN. Scanned PDFs need OCR first.
+
+## Tests
+
+```bash
+node --test
+```
+
+## Project structure
+
+```
+index.html            App shell
+css/styles.css        Styles (light and dark mode, print-friendly programme)
+js/app.js             Router and views (library, reader, exercises, diagnosis, programme, settings)
+js/summarizer.js      Offline summary, key points, keywords, glossary, quiz and chapter detection
+js/speech.js          Audio narration (Web Speech API)
+js/importer.js        PDF, TXT and HTML import
+js/store.js           IndexedDB and localStorage persistence
+js/ai.js              Optional Claude AI tutor (streaming)
+js/data/              Exercises, conditions and symptoms, glossary, starter books
+```
