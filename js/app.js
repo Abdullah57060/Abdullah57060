@@ -13,12 +13,16 @@
     readerTab: "summary",
     ai: new Map(), // key bookId:chIdx:mode -> text
     dx: { region: "lumbar", selected: new Set() },
-    exFilter: { q: "", region: "", category: "" }
+    exFilter: { q: "", region: "", category: "", level: "" }
   };
 
   const REGION_ICON = { cervical: "🦒", shoulder: "💪", "elbow-wrist": "✋", thoracic: "🫁", lumbar: "🧍", hip: "🦴", knee: "🦵", "ankle-foot": "🦶", balance: "⚖️" };
   const regionName = (id) => (PT.REGIONS.find((r) => r.id === id) || {}).name || id;
   const exById = (id) => PT.EXERCISES.find((e) => e.id === id);
+  const evOf = (id) => (PT.EXERCISE_EVIDENCE || {})[id] || { purpose: "", why: "", level: "Limited", refs: [] };
+  const LEVEL_CLASS = { Strong: "", Moderate: "warn", Limited: "grey" };
+  const levelChip = (lvl) => `<span class="chip ${LEVEL_CLASS[lvl] || "grey"}" title="Strength of evidence">Evidence: ${esc(lvl)}</span>`;
+  const isWide = () => window.matchMedia("(min-width: 861px)").matches;
   const condById = (id) => PT.CONDITIONS.find((c) => c.id === id);
 
   /* ---------------- Boot ---------------- */
@@ -41,7 +45,7 @@
     $$("#tabs a").forEach((a) => a.classList.toggle("active", a.dataset.tab === (name === "book" ? "library" : name === "exercise" ? "exercises" : name)));
     const views = { library: renderLibrary, book: renderReader, exercises: renderExercises, exercise: (id) => { renderExercises(); showExercise(id); }, diagnosis: renderDiagnosis, programme: renderProgramme, settings: renderSettings };
     (views[name] || renderLibrary)(...args);
-    if (name !== "book") window.scrollTo(0, 0);
+    if (name !== "book" || !isWide()) window.scrollTo(0, 0);
   }
 
   /* ---------------- Modal ---------------- */
@@ -223,10 +227,12 @@
     view.innerHTML = `
       <div class="row" style="margin-bottom:12px"><a href="#/library" class="btn small">← Library</a><span class="muted small">${esc(book.title)}</span></div>
       <div class="reader">
-        <aside class="card toc">
-          <div class="small muted" style="padding:4px 10px 8px">Chapters</div>
+        <details class="card toc" id="toc" ${isWide() ? "open" : ""}>
+          <summary><span class="toc-label">Chapter ${idx + 1} of ${book.chapters.length} · tap to change</span><span class="toc-current">${esc(ch.title)}</span></summary>
+          <nav class="toc-list">
           ${book.chapters.map((c, i) => `<a href="#/book/${encodeURIComponent(book.id)}/${i}" class="${i === idx ? "active" : ""} ${read.includes(i) ? "read" : ""}">${esc(c.title)}</a>`).join("")}
-        </aside>
+          </nav>
+        </details>
         <article class="card">
           <h1>${esc(ch.title)}</h1>
           <div class="row small muted">${a.words.toLocaleString()} words · ~${a.minutes} min read · summary ~${Math.max(1, Math.round(S.wordCount(a.summary.join(" ")) / 150))} min listen</div>
@@ -254,7 +260,8 @@
     $("#l-kp").onclick = () => listen([{ label: "Key points", text: a.keyPoints.map((p, i) => `Point ${i + 1}. ${p}`).join(" ") || a.summary.join(" ") }]);
     $("#l-terms").onclick = () => listen([{ label: "Key terms explained", text: a.glossary.length ? a.glossary.map((g) => `${g.term}. ${g.def}`).join(" ") : "No technical glossary terms were found in this chapter." }]);
     $("#l-all").onclick = () => listen([{ label: ch.title, text: ch.text }]);
-    $("#mark-read").onclick = () => { PT.Store.markRead(book.id, idx); $("#mark-read").textContent = "✓ Studied"; $$(".toc a")[idx].classList.add("read"); };
+    $("#mark-read").onclick = () => { PT.Store.markRead(book.id, idx); $("#mark-read").textContent = "✓ Studied"; $$(".toc-list a")[idx].classList.add("read"); };
+    $$(".toc-list a").forEach((a) => a.addEventListener("click", () => { if (!isWide()) $("#toc").open = false; }));
     $$("[data-sub]").forEach((b) => b.onclick = () => {
       state.readerTab = b.dataset.sub;
       $$("[data-sub]").forEach((x) => x.classList.toggle("active", x === b));
@@ -363,7 +370,8 @@
     return `<div class="card ex-card" data-ex="${esc(e.id)}" tabindex="0">
       <div class="row"><span class="ex-icon">${REGION_ICON[e.region] || "🏋️"}</span><span class="spacer"></span><span class="chip grey">${esc(e.level)}</span></div>
       <h3>${esc(e.name)}</h3>
-      <div><span class="chip">${esc(e.category)}</span><span class="chip grey">${esc(regionName(e.region))}</span></div>
+      <div class="small"><strong>Purpose:</strong> ${esc(evOf(e.id).purpose)}</div>
+      <div><span class="chip">${esc(e.category)}</span>${levelChip(evOf(e.id).level)}</div>
       <div class="small muted">${esc(e.dosage)}</div>
     </div>`;
   }
@@ -378,19 +386,25 @@
     const f = state.exFilter;
     const cats = [...new Set(PT.EXERCISES.map((e) => e.category))].sort();
     view.innerHTML = `
-      <div class="hero"><div><h1>Exercise Library</h1><p>${PT.EXERCISES.length} evidence-informed exercises with step-by-step instructions, cues, dosage and precautions. Tap one to see details, listen to the instructions, or add it to your home programme.</p></div></div>
+      <div class="hero"><div><h1>Exercise Library</h1><p>${PT.EXERCISES.length} exercises, each with its purpose, why it works, its evidence level and references, plus step-by-step instructions, cues, dosage and precautions. Tap one to see details, listen to the instructions, or add it to your home programme.</p></div></div>
       <div class="filters">
         <input type="search" id="ex-q" placeholder="Search exercises, muscles, equipment…" value="${esc(f.q)}">
         <select id="ex-region"><option value="">All body regions</option>${PT.REGIONS.map((r) => `<option value="${r.id}" ${f.region === r.id ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</select>
         <select id="ex-cat"><option value="">All types</option>${cats.map((c) => `<option ${f.category === c ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>
+        <select id="ex-level"><option value="">Any evidence level</option>${["Strong", "Moderate", "Limited"].map((l) => `<option ${f.level === l ? "selected" : ""}>${l}</option>`).join("")}</select>
       </div>
+      <details class="card small" style="margin-bottom:12px"><summary><strong>How evidence levels are graded</strong></summary>
+        <p><span class="chip">Strong</span> Supported by systematic reviews, clinical practice guidelines or several randomised trials.<br>
+        <span class="chip warn">Moderate</span> Supported by trials or guidelines as part of a programme, or by consistent muscle-activation (EMG) research.<br>
+        <span class="chip grey">Limited</span> Low-quality evidence or expert consensus: reasonable to use, but not proven on its own.</p>
+        <p class="muted">Each exercise lists its key references. Evidence changes over time, so check current guidelines and tailor exercises to the individual.</p></details>
       <div class="small muted" id="ex-count"></div>
       <div class="grid" id="ex-grid" style="margin-top:10px"></div>`;
     const draw = () => {
       const q = f.q.toLowerCase();
       const list = PT.EXERCISES.filter((e) =>
-        (!f.region || e.region === f.region) && (!f.category || e.category === f.category) &&
-        (!q || [e.name, e.category, e.equipment, e.targets.join(" "), regionName(e.region)].join(" ").toLowerCase().includes(q)));
+        (!f.region || e.region === f.region) && (!f.category || e.category === f.category) && (!f.level || evOf(e.id).level === f.level) &&
+        (!q || [e.name, e.category, e.equipment, e.targets.join(" "), regionName(e.region), evOf(e.id).purpose].join(" ").toLowerCase().includes(q)));
       $("#ex-grid").innerHTML = list.map(exerciseCard).join("") || `<p class="muted">No exercises match.</p>`;
       $("#ex-count").textContent = `${list.length} exercise${list.length === 1 ? "" : "s"}`;
       bindExerciseCards($("#ex-grid"));
@@ -398,11 +412,13 @@
     $("#ex-q").oninput = (e) => { f.q = e.target.value; draw(); };
     $("#ex-region").onchange = (e) => { f.region = e.target.value; draw(); };
     $("#ex-cat").onchange = (e) => { f.category = e.target.value; draw(); };
+    $("#ex-level").onchange = (e) => { f.level = e.target.value; draw(); };
     draw();
   }
 
   function exerciseSpeech(e) {
-    return `${e.name}. ${e.steps.map((s, i) => `Step ${i + 1}. ${s}`).join(" ")} Coaching cues. ${e.cues.join(" ")} Dosage: ${e.dosage.replace(/×/g, " by ")}. ${e.precautions ? "Precautions. " + e.precautions : ""}`;
+    const ev = evOf(e.id);
+    return `${e.name}. Purpose: ${ev.purpose} Why it works: ${ev.why} How to do it. ${e.steps.map((s, i) => `Step ${i + 1}. ${s}`).join(" ")} Coaching cues. ${e.cues.join(" ")} Dosage: ${e.dosage.replace(/×/g, " by ")}. ${e.precautions ? "Precautions. " + e.precautions : ""}`;
   }
 
   function showExercise(id) {
@@ -413,11 +429,14 @@
     openModal(`<div class="ex-detail">
       <div class="row"><span class="ex-icon">${REGION_ICON[e.region] || "🏋️"}</span><span class="chip">${esc(e.category)}</span><span class="chip grey">${esc(regionName(e.region))}</span><span class="chip grey">${esc(e.level)}</span></div>
       <h2 style="margin-top:10px">${esc(e.name)}</h2>
+      <div class="alert info"><strong>🎯 Purpose:</strong> ${esc(evOf(id).purpose)}<br><strong>💡 Why it works:</strong> ${esc(evOf(id).why)}</div>
       <p><strong>Dosage:</strong> ${esc(e.dosage)}<br><strong>Equipment:</strong> ${esc(e.equipment)}<br><strong>Targets:</strong> ${e.targets.map(esc).join(", ")}</p>
       <h3>How to do it</h3><ol>${e.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
       <h3>Coaching cues</h3><ul>${e.cues.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>
       ${e.precautions ? `<div class="alert warn"><strong>Precautions:</strong> ${esc(e.precautions)}</div>` : ""}
       ${conds.length ? `<p class="small"><strong>Commonly used for:</strong> ${conds.map((c) => esc(c.name)).join(" · ")}</p>` : ""}
+      <h3>📚 Evidence ${levelChip(evOf(id).level)}</h3>
+      <ul class="small refs">${evOf(id).refs.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
       <div class="row" style="margin-top:14px">
         <button class="btn" id="ex-listen">🔊 Listen to instructions</button>
         <span class="spacer"></span>
@@ -486,6 +505,7 @@
             <details><summary>Tests, management & exercises</summary>
               <p class="small"><strong>Special tests:</strong> ${r.c.tests.map(esc).join(" · ")}</p>
               <p class="small"><strong>Management:</strong> ${esc(r.c.management)}</p>
+              ${(PT.CONDITION_EVIDENCE[r.c.id] || []).length ? `<div class="small"><strong>Evidence & guidelines:</strong><ul class="refs">${PT.CONDITION_EVIDENCE[r.c.id].map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
               ${r.c.exercises.length ? `<div class="row">${r.c.exercises.map((id) => `<button class="btn small" data-exlink="${id}">${esc(exById(id).name)}</button>`).join("")}</div>` : ""}
               <div class="row" style="margin-top:8px"><button class="btn small" data-dxlisten="${r.c.id}">🔊 Listen</button></div>
             </details>
@@ -514,7 +534,8 @@
         ${list.length ? list.map((p, i) => {
           const e = exById(p.id);
           return `<div class="prog-item"><span class="ex-icon">${REGION_ICON[e.region] || "🏋️"}</span>
-            <div style="flex:1"><strong>${i + 1}. ${esc(e.name)}</strong>
+            <div style="flex:1"><strong>${i + 1}. ${esc(e.name)}</strong> ${levelChip(evOf(e.id).level)}
+              <div class="small"><strong>Purpose:</strong> ${esc(evOf(e.id).purpose)} <span class="muted">${esc(evOf(e.id).why)}</span></div>
               <ol class="small" style="margin:6px 0">${e.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
               <div class="row small"><label>Dosage <input type="text" data-dose="${i}" value="${esc(p.dosage)}" style="width:240px"></label>
               <input type="text" data-note="${i}" value="${esc(p.note)}" placeholder="Notes (e.g. pain ≤ 3/10)" style="flex:1"></div>

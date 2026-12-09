@@ -51,3 +51,29 @@ test("cross-links find exercises and conditions named in text", () => {
   assert.ok(conditions.some((c) => c.id === "cauda-equina"));
   assert.ok(conditions.some((c) => c.id === "pfps"));
 });
+
+require("../js/data/evidence.js");
+
+test("every exercise has a purpose, rationale, evidence level and at least one reference", () => {
+  for (const e of PT.EXERCISES) {
+    const ev = PT.EXERCISE_EVIDENCE[e.id];
+    assert.ok(ev, `missing evidence for ${e.id}`);
+    assert.ok(ev.purpose && ev.why, `missing purpose/why for ${e.id}`);
+    assert.ok(["Strong", "Moderate", "Limited"].includes(ev.level), `bad level for ${e.id}`);
+    assert.ok(ev.refs.length > 0, `no references for ${e.id}`);
+  }
+  for (const id of Object.keys(PT.EXERCISE_EVIDENCE)) assert.ok(PT.EXERCISES.some((e) => e.id === id), `evidence for unknown exercise ${id}`);
+  for (const id of Object.keys(PT.CONDITION_EVIDENCE)) assert.ok(PT.CONDITIONS.some((c) => c.id === id), `evidence for unknown condition ${id}`);
+});
+
+test("numbered chapter headings are detected and a table of contents is skipped", () => {
+  const body = (t) => ("This paragraph explains " + t + " in detail for clinicians. ").repeat(40);
+  const book = "Contents\n\n1 Theory\n2 Recovery\n3 Assessment\n\n" +
+    "1 Theory\n\n" + body("theory") + "\n\n2 Recovery\n\n" + body("recovery") + "\n\n3 Assessment\n\n" + body("assessment");
+  assert.deepStrictEqual(S.splitChapters(book).map((c) => c.title), ["1 Theory", "2 Recovery", "3 Assessment"]);
+});
+
+test("title-case heading lines are not chosen as key points", () => {
+  const kp = S.keyPoints("1. The Bobath Concept: Development And Underpinning Theory Sue Raine Introduction. Task-specific training is recommended after stroke. The most important factor is repetition.");
+  assert.ok(kp.every((k) => !k.includes("Bobath")));
+});

@@ -28,8 +28,15 @@ body {
   font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   padding-bottom: 96px;
 }
+html, body { overflow-x: clip; }
+.card, .reader > *, .grid > *, .dx > * { min-width: 0; }
+h1, h2, h3, p, li, dd, summary { overflow-wrap: anywhere; }
 a { color: var(--brand); }
 h1, h2, h3, h4 { line-height: 1.25; margin: 0 0 .5em; }
+.refs { padding-left: 18px; margin: 6px 0; }
+.refs li { margin-bottom: 4px; color: var(--muted); }
+
+
 h1 { font-size: 1.7rem; }
 button, select, input, textarea { font: inherit; color: inherit; }
 
@@ -95,9 +102,21 @@ textarea { width: 100%; min-height: 200px; resize: vertical; }
 .dropzone.drag { background: var(--brand-soft); border-color: var(--brand); }
 
 /* Reader */
-.reader { display: grid; grid-template-columns: 280px 1fr; gap: 20px; align-items: start; }
-@media (max-width: 860px) { .reader { grid-template-columns: 1fr; } }
+.reader { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 20px; align-items: start; }
 .toc { position: sticky; top: 76px; max-height: calc(100vh - 180px); overflow: auto; padding: 10px; }
+.toc summary { cursor: pointer; list-style: none; padding: 6px 10px; display: flex; flex-direction: column; gap: 2px; }
+.toc summary::-webkit-details-marker { display: none; }
+.toc-label { font-size: .8rem; color: var(--muted); }
+.toc-current { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.toc summary::after { content: "▾ Show chapters"; font-size: .8rem; color: var(--brand); font-weight: 600; }
+.toc[open] summary::after { content: "▴ Hide chapters"; }
+.toc-list { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 6px; }
+@media (max-width: 860px) {
+  .reader { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  /* On phones the chapter list is a normal collapsible block, never sticky, never covering content */
+  .toc { position: static; max-height: none; overflow: visible; padding: 8px; }
+  .toc[open] .toc-list { max-height: 50vh; overflow-y: auto; }
+}
 .toc a { display: block; padding: 8px 10px; border-radius: 8px; text-decoration: none; color: var(--ink); font-size: .92rem; }
 .toc a:hover { background: var(--bg); }
 .toc a.active { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
@@ -179,4 +198,19 @@ textarea { width: 100%; min-height: 200px; resize: vertical; }
   .topbar, .player, .foot, .no-print { display: none !important; }
   body { padding: 0; background: #fff; color: #000; }
   .card { box-shadow: none; border: 0; }
+}
+
+/* Phones: compact header with one scrolling row of tabs */
+@media (max-width: 600px) {
+  body { font-size: 15.5px; }
+  h1 { font-size: 1.35rem; }
+  .topbar { padding: 8px 12px; gap: 8px; flex-wrap: nowrap; }
+  .brand span:not(.logo) { display: none; }
+  .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs a { padding: 7px 10px; font-size: .9rem; }
+  .view { padding: 14px 12px; }
+  .card { padding: 14px; }
+  .listen-bar .btn { flex: 1 1 calc(50% - 8px); justify-content: center; padding: 8px; }
+  .hero input[type=search] { width: 100%; }
 }

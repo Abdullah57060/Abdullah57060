@@ -22,14 +22,15 @@ Add a Claude API key in **Settings** to get in-depth explanations of any chapter
 
 ### 🏋️ Exercise library
 - 48 exercises covering 9 body regions, each with steps, coaching cues, dosage, precautions and target muscles.
-- Search, plus filters by region and type.
+- **Evidence-based:** every exercise states its **purpose**, **why it works**, an **evidence level** (Strong, Moderate or Limited) and key references, such as clinical practice guidelines, Cochrane reviews and RCTs. Exercises supported mainly by expert opinion are labelled "Limited" rather than presented as proven.
+- Search, plus filters by region, type and evidence level.
 - Audio instructions for each exercise.
 - **My Programme:** build a home exercise programme, edit dosages and notes, listen to a guided session, or print it.
 
 ### 🩺 Differential diagnosis
 - Choose a body region and tick the symptoms and findings. Conditions are ranked by weighted feature matching.
 - **Red-flag alerts**, for example cauda equina, fracture, DVT, septic joint or myelopathy.
-- For each condition: the supporting findings, what to ask or check next, special tests, management, and linked exercises.
+- For each condition: the supporting findings, what to ask or check next, special tests, management, the guidelines and key studies behind that management, and linked exercises.
 - 51 conditions are included.
 
 > ⚠️ **This is an educational tool.** It does not replace assessment by a qualified clinician.
@@ -60,5 +61,5 @@ js/speech.js          Audio narration (Web Speech API)
 js/importer.js        PDF, TXT and HTML import
 js/store.js           IndexedDB and localStorage persistence
 js/ai.js              Optional Claude AI tutor (streaming)
-js/data/              Exercises, conditions and symptoms, glossary, starter books
+js/data/              Exercises, conditions and symptoms, evidence and references, glossary, starter books
 ```

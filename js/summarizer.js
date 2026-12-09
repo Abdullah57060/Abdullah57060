@@ -49,6 +49,13 @@
     return f;
   }
 
+  function looksLikeHeading(t) {
+    const words = t.split(/\s+/).filter((w) => /^[A-Za-z]{3,}/.test(w));
+    if (words.length < 3) return false;
+    const caps = words.filter((w) => /^[A-Z]/.test(w)).length;
+    return caps / words.length > 0.6 || /^\d+(\.\d+)*\s+[A-Z]/.test(t);
+  }
+
   function rankSentences(text) {
     const sents = splitSentences(text);
     if (!sents.length) return [];
@@ -63,6 +70,7 @@
       if (idx === 0) score *= 1.15;
       if (SIGNALS.test(s.text)) score *= 1.2;
       if (s.text.length > 320) score *= 0.75;
+      if (looksLikeHeading(s.text)) score *= 0.1; // title lines, running headers, author lines
       s.score = score;
       s.index = idx;
     });
@@ -81,7 +89,7 @@
   }
 
   function keyPoints(text, max = 6) {
-    const sents = rankSentences(text).filter((s) => SIGNALS.test(s.text));
+    const sents = rankSentences(text).filter((s) => SIGNALS.test(s.text) && !looksLikeHeading(s.text));
     return sents
       .sort((a, b) => b.score - a.score)
       .slice(0, max)
@@ -178,6 +186,36 @@
   const NUM_WORDS = "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty";
   const HEADING_RE = new RegExp("^\\s*(chapter|part|section|unit|lesson|module)\\s+(\\d+|[ivxlc]+|" + NUM_WORDS + ")\\b.*$", "gim");
 
+  /* Headings such as "1 The Bobath Concept" or "2. Assessment" on their own line, numbered in order.
+     Lines close together (a table of contents) are skipped by requiring real text between headings. */
+  function numberedHeadings(text) {
+    const re = /^[ \t]*(\d{1,2})\.?[ \t]+([A-Z][^\n]{3,90})$/gm;
+    const out = [];
+    let m, expect = null;
+    while ((m = re.exec(text))) {
+      const n = parseInt(m[1], 10), title = m[2].trim();
+      if (/[.,;]$/.test(title) || title.split(/\s+/).length > 14) continue;
+      const last = out[out.length - 1];
+      if (expect === null ? n <= 2 : n === expect) {
+        if (last && m.index - last.idx < 1500) out.pop(); // too close: table of contents entry, keep the later one
+        out.push({ idx: m.index, title: m[0].trim(), n });
+        expect = n + 1;
+      } else if (n === 1 && out.length <= 1) {
+        // Numbering restarted at 1 after a table of contents (whose entries collapsed into one): start from the real chapter 1
+        out.length = 0;
+        out.push({ idx: m.index, title: m[0].trim(), n });
+        expect = 2;
+      }
+    }
+    return out.length >= 3 ? out : [];
+  }
+
+  function previewTitle(chunk) {
+    const first = chunk.split(/\n/).map((l) => l.trim()).find((l) => l.length > 3) || "";
+    const words = first.split(/\s+/).slice(0, 7).join(" ");
+    return words.length < first.length ? words + "…" : words;
+  }
+
   /* Split a whole book into chapters. */
   function splitChapters(raw, fallbackWords = 1500) {
     const text = normalise(raw).trim();
@@ -188,10 +226,11 @@
       if (m[0].length < 120) heads.push({ idx: m.index, title: m[0].trim() });
     }
     // Drop table-of-contents style duplicates (headings very close together)
-    const filtered = heads.filter((h, i) => {
+    let filtered = heads.filter((h, i) => {
       const next = heads[i + 1];
       return !next || next.idx - h.idx > 400;
     });
+    if (filtered.length < 2) filtered = numberedHeadings(text);
     if (filtered.length >= 2) {
       const chapters = [];
       const pre = text.slice(0, filtered[0].idx).trim();
@@ -216,7 +255,7 @@
       cur.push(p); count += wc;
     }
     if (cur.length) chunks.push(cur.join("\n\n"));
-    return chunks.map((c, i) => ({ title: chunks.length === 1 ? "Full text" : "Part " + (i + 1), text: c }));
+    return chunks.map((c, i) => ({ title: chunks.length === 1 ? "Full text" : "Part " + (i + 1) + ": " + previewTitle(c), text: c }));
   }
 
   function wordCount(text) {
