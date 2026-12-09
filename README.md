@@ -44,6 +44,14 @@ python3 -m http.server 8000
 
 Opening `index.html` directly also works for most features. To import a PDF, the app needs internet access the first time, because it loads `pdf.js` from a CDN. Scanned PDFs need OCR first.
 
+## Host it free on GitHub Pages
+
+1. On GitHub, open the repository's **Settings → Pages**.
+2. Under **Build and deployment**, set **Source** to **Deploy from a branch**, pick the branch that has the app (`main` once the pull request is merged), choose the **/ (root)** folder, and click **Save**.
+3. After a minute or two the app is live at `https://<your-username>.github.io/<repository-name>/`.
+
+Every push to that branch updates the site automatically. The AI Tutor works on the hosted site.
+
 ## Tests
 
 ```bash
