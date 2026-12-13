@@ -16,7 +16,7 @@
     try {
       const opts = { sourceLanguage: "en", targetLanguage: "ar" };
       // Some browsers expose the API but never answer: don't wait for them.
-      const av = await within(self.Translator.availability(opts), 4000, "unavailable");
+      const av = await within(self.Translator.availability(opts), 3000, "unavailable");
       if (av === "unavailable") return null;
       let lastProgress = Date.now();
       const created = self.Translator.create({
@@ -29,11 +29,11 @@
         }
       });
       created.catch(() => {});
-      // Wait while the model is ready or still downloading; give up after 30 s without progress.
+      // Wait while the model is ready or still downloading; give up after 10 s without progress.
       for (;;) {
         const tr = await within(created, 1000, null);
         if (tr) return tr;
-        if (Date.now() - lastProgress > 30000) return null;
+        if (Date.now() - lastProgress > 10000) return null;
       }
     } catch (_) {
       return null;
@@ -69,6 +69,7 @@
   async function toArabic(texts, onProgress, onStatus) {
     const items = texts.map((x) => String(x || "").trim());
     let lastErr = null;
+    onStatus && onStatus(T("Translating… {p}%", { p: 0 }));
 
     if (PT.AI && PT.AI.hasKey()) {
       try {
