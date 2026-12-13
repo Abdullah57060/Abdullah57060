@@ -18,6 +18,8 @@
     analysis: new Map(), // key bookId:chIdx -> analysis
     readerTab: "summary",
     ai: new Map(), // key bookId:chIdx:mode -> text
+    tr: new Map(), // key pt.tr:bookId:chIdx -> Arabic translation of a chapter's summary etc.
+    trShow: true,
     dx: { region: "lumbar", selected: new Set() },
     exFilter: { q: "", region: "", category: "", level: "" }
   };
@@ -210,6 +212,69 @@
     return state.analysis.get(key);
   }
 
+  /* ---------------- Arabic translation of English chapters ---------------- */
+  const trKey = (book, idx) => "pt.tr:" + book.id + ":" + idx;
+  function trOf(book, idx) {
+    const k = trKey(book, idx);
+    if (!state.tr.has(k)) { try { state.tr.set(k, JSON.parse(localStorage.getItem(k) || "null")); } catch (_) { state.tr.set(k, null); } }
+    return state.tr.get(k);
+  }
+  function trSave(book, idx, tr) {
+    state.tr.set(trKey(book, idx), tr);
+    try { localStorage.setItem(trKey(book, idx), JSON.stringify(tr)); } catch (_) { /* storage full: keep for this session */ }
+  }
+  const needsTr = (ch) => PT.I18n.isAr() && !S.isArabic(ch.text);
+  // The translation currently shown, or null when showing the original.
+  const trShown = (book, idx) => (needsTr(book.chapters[idx]) && state.trShow ? trOf(book, idx) : null);
+  // Analysis with the translated parts swapped in.
+  function shownAnalysis(book, idx, a) {
+    const tr = trShown(book, idx);
+    if (!tr) return a;
+    return { ...a, summary: tr.summary, keyPoints: tr.points, keywords: tr.keywords,
+      glossary: a.glossary.map((g, i) => ({ ...g, term: `${tr.glossTerm[i] || g.term} (${g.term})`, def: tr.glossDef[i] || g.def, aliases: [] })) };
+  }
+  const TR_NOTE = { claude: "Translated with Claude.", device: "Translated on this device.", online: "Translated with a free online service; medical terms may be imprecise. For better translations add a Claude API key in Settings." };
+
+  async function translateChapter(book, idx, a, full) {
+    const ch = book.chapters[idx];
+    const status = $(full ? "#tr-status-full" : "#tr-status");
+    const setStatus = (m) => { if (status) status.textContent = m; };
+    $$("#tr-go, #tr-full").forEach((b) => (b.disabled = true));
+    try {
+      let tr = trOf(book, idx);
+      if (!full) {
+        const parts = [a.summary, a.keyPoints, a.glossary.map((g) => g.term), a.glossary.map((g) => g.def), a.keywords];
+        const flat = parts.flat();
+        const { out, method } = await PT.Translate.toArabic(flat, (p) => setStatus(t("Translating… {p}%", { p: Math.round(p * 100) })), setStatus);
+        let k = 0;
+        const take = (n) => out.slice(k, (k += n));
+        tr = { summary: take(a.summary.length), points: take(a.keyPoints.length), glossTerm: take(a.glossary.length), glossDef: take(a.glossary.length), keywords: take(a.keywords.length), method, full: tr && tr.full };
+      } else {
+        const paras = S.paragraphs(ch.text);
+        const { out, method } = await PT.Translate.toArabic(paras, (p) => setStatus(t("Translating… {p}%", { p: Math.round(p * 100) })), setStatus);
+        tr = { ...(tr || {}), full: out, fullMethod: method };
+      }
+      trSave(book, idx, tr);
+      state.trShow = true;
+      if (location.hash.startsWith("#/book/" + encodeURIComponent(book.id) + "/")) renderReader(book.id, String(idx));
+    } catch (err) {
+      setStatus(err.message || String(err));
+      $$("#tr-go, #tr-full").forEach((b) => (b.disabled = false));
+    }
+  }
+
+  function trBar(book, idx) {
+    const ch = book.chapters[idx];
+    if (!needsTr(ch)) return "";
+    const tr = trOf(book, idx);
+    if (!tr || !tr.summary) {
+      return `<div class="alert info tr-bar" dir="rtl" lang="ar"><div>${t("This chapter is in English. Translate the summary, key points and explanation into Arabic; the audio will then be read in Arabic too.")}</div>
+        <div class="row" style="margin-top:8px"><button class="btn primary" id="tr-go">${t("🌐 Translate to Arabic")}</button><span class="small" id="tr-status"></span></div></div>`;
+    }
+    return `<div class="tr-bar row" dir="rtl" lang="ar" style="margin-top:12px"><button class="btn small" id="tr-toggle">${t(state.trShow ? "Show original (English)" : "Show Arabic translation")}</button>
+      <span class="small muted">${t(TR_NOTE[tr.method] || TR_NOTE.online)}</span></div>`;
+  }
+
   function highlightTerms(sentence, glossary) {
     let html = esc(sentence);
     const done = new Set();
@@ -253,6 +318,7 @@
             <button class="btn" id="l-terms">${t("🔊 Explain terms")}</button>
             <button class="btn" id="l-all">${t("🔊 Whole chapter")}</button>
           </div>
+          ${trBar(book, idx)}
           <div class="subtabs" role="tablist">
             ${[["summary", "Summary"], ["points", "Key points"], ["explain", "Explanation"], ["ai", "AI Tutor ✨"], ["quiz", "Quiz"], ["links", "Exercises & Dx"], ["text", "Full text"]]
               .map(([k, l]) => `<button data-sub="${k}" class="${state.readerTab === k ? "active" : ""}">${t(l)}</button>`).join("")}
@@ -267,11 +333,18 @@
         </article>
       </div>`;
 
-    const tx = ch.text;
-    $("#l-sum").onclick = () => listen([{ label: ch.title + say(tx, " — summary"), text: a.summary.join(" ") }]);
-    $("#l-kp").onclick = () => listen([{ label: say(tx, "Key points"), text: a.keyPoints.map((p, i) => `${say(tx, "Point {i}.", { i: i + 1 })} ${p}`).join(" ") || a.summary.join(" ") }]);
-    $("#l-terms").onclick = () => listen([{ label: say(tx, "Key terms explained"), text: a.glossary.length ? a.glossary.map((g) => `${g.term}. ${g.def}`).join(" ") : say(tx, "No technical glossary terms were found in this chapter.") }]);
-    $("#l-all").onclick = () => listen([{ label: ch.title, text: ch.text }]);
+    // Audio follows what is on screen: the Arabic translation when it is shown.
+    const spoken = () => {
+      const tr = trShown(book, idx);
+      if (!tr) return { v: a, tx: ch.text, gl: a.glossary.map((g) => `${g.term}. ${g.def}`), full: ch.text };
+      return { v: shownAnalysis(book, idx, a), tx: tr.summary.join(" ") || "ع", gl: a.glossary.map((g, i) => `${tr.glossTerm[i] || g.term}. ${tr.glossDef[i] || g.def}`), full: tr.full ? tr.full.join("\n\n") : ch.text };
+    };
+    $("#l-sum").onclick = () => { const { v, tx } = spoken(); listen([{ label: ch.title + say(tx, " — summary"), text: v.summary.join(" ") }]); };
+    $("#l-kp").onclick = () => { const { v, tx } = spoken(); listen([{ label: say(tx, "Key points"), text: v.keyPoints.map((p, i) => `${say(tx, "Point {i}.", { i: i + 1 })} ${p}`).join(" ") || v.summary.join(" ") }]); };
+    $("#l-terms").onclick = () => { const { gl, tx } = spoken(); listen([{ label: say(tx, "Key terms explained"), text: gl.length ? gl.join(" ") : say(tx, "No technical glossary terms were found in this chapter.") }]); };
+    $("#l-all").onclick = () => { const { full } = spoken(); listen([{ label: ch.title, text: full }]); };
+    if ($("#tr-go")) $("#tr-go").onclick = () => translateChapter(book, idx, a, false);
+    if ($("#tr-toggle")) $("#tr-toggle").onclick = () => { state.trShow = !state.trShow; renderReader(book.id, String(idx)); };
     $("#mark-read").onclick = () => { PT.Store.markRead(book.id, idx); $("#mark-read").textContent = t("✓ Studied"); $$(".toc-list a")[idx].classList.add("read"); };
     $$(".toc-list a").forEach((a) => a.addEventListener("click", () => { if (!isWide()) $("#toc").open = false; }));
     $$("[data-sub]").forEach((b) => b.onclick = () => {
@@ -282,10 +355,14 @@
     renderSub(book, idx, a);
   }
 
-  function renderSub(book, idx, a) {
+  function renderSub(book, idx, orig) {
     const ch = book.chapters[idx];
     const el = $("#sub");
     const tab = state.readerTab;
+    const tr = trShown(book, idx);
+    const a = ["summary", "points", "explain"].includes(tab) ? shownAnalysis(book, idx, orig) : orig;
+    const arabicView = !!tr && (["summary", "points", "explain"].includes(tab) || (tab === "text" && !!tr.full));
+    if (arabicView) { el.dir = "rtl"; el.lang = "ar"; } else { el.removeAttribute("dir"); el.removeAttribute("lang"); }
     if (tab === "summary") {
       el.innerHTML = `<div class="summary-text">${a.summary.map((s) => `<p>${highlightTerms(s, a.glossary)}</p>`).join("") || `<p class='muted'>${t("Not enough text to summarise.")}</p>`}</div>
         ${a.keywords.length ? `<h3>${t("Main topics")}</h3><div>${a.keywords.map((k) => `<span class="chip">${esc(k)}</span>`).join("")}</div>` : ""}
@@ -334,7 +411,13 @@
         <p><a class="btn" href="#/diagnosis">${t("🩺 Open differential diagnosis tool")}</a></p>`;
       bindExerciseCards(el);
     } else if (tab === "text") {
-      el.innerHTML = `<div class="fulltext">${S.paragraphs(ch.text).map((p) => `<p>${highlightTerms(p, a.glossary)}</p>`).join("")}</div>`;
+      const offer = needsTr(ch) && !(trOf(book, idx) || {}).full && state.trShow
+        ? `<div class="alert info" dir="rtl" lang="ar"><div class="row"><button class="btn" id="tr-full">${t("🌐 Translate the full text")}</button><span class="small" id="tr-status-full"></span></div>
+            <div class="small muted">${t("The full text is long: with the free online service this may use up the daily limit.")}</div></div>` : "";
+      el.innerHTML = offer + (arabicView
+        ? `<div class="fulltext">${tr.full.map((p) => `<p>${esc(p)}</p>`).join("")}</div>`
+        : `<div class="fulltext">${S.paragraphs(ch.text).map((p) => `<p>${highlightTerms(p, a.glossary)}</p>`).join("")}</div>`);
+      if ($("#tr-full")) $("#tr-full").onclick = () => translateChapter(book, idx, orig, true);
     }
   }
 

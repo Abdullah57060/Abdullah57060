@@ -265,6 +265,25 @@
     "Key terms explained": "شرح المصطلحات",
     "No technical glossary terms were found in this chapter.": "لم يُعثر على مصطلحات تقنية في هذا الفصل.",
 
+    // Translating English chapters
+    "🌐 Translate to Arabic": "🌐 ترجم إلى العربية",
+    "This chapter is in English. Translate the summary, key points and explanation into Arabic; the audio will then be read in Arabic too.": "هذا الفصل بالإنجليزية. ترجم الملخص والنقاط الرئيسية والشرح إلى العربية، وبعدها يُقرأ الصوت بالعربية أيضاً.",
+    "Show original (English)": "عرض الأصل (الإنجليزية)",
+    "Show Arabic translation": "عرض الترجمة العربية",
+    "Translated with Claude.": "تُرجم باستخدام Claude.",
+    "Translated on this device.": "تُرجم على هذا الجهاز.",
+    "Translated with a free online service; medical terms may be imprecise. For better translations add a Claude API key in Settings.": "تُرجم بخدمة مجانية على الإنترنت؛ قد لا تكون المصطلحات الطبية دقيقة. لترجمة أدق أضف مفتاح Claude API في الإعدادات.",
+    "🌐 Translate the full text": "🌐 ترجم النص الكامل",
+    "The full text is long: with the free online service this may use up the daily limit.": "النص الكامل طويل: مع الخدمة المجانية قد يستهلك الحد اليومي.",
+    "Translating… {p}%": "جارٍ الترجمة… {p}%",
+    "Downloading the Arabic translation model… {p}%": "جارٍ تنزيل نموذج الترجمة العربية… {p}%",
+    "Translating with Claude…": "جارٍ الترجمة باستخدام Claude…",
+    "Translating on this device…": "جارٍ الترجمة على هذا الجهاز…",
+    "Translating online…": "جارٍ الترجمة عبر الإنترنت…",
+    "The free translation service's daily limit has been reached. Try again tomorrow, use Chrome on a computer, or add a Claude API key in Settings.": "وصلت الخدمة المجانية إلى حدها اليومي. حاول غداً، أو استخدم Chrome على الكمبيوتر، أو أضف مفتاح Claude API في الإعدادات.",
+    "Translation failed. Check your internet connection and try again.": "فشلت الترجمة. تحقق من اتصالك بالإنترنت وحاول مجدداً.",
+    "Translation came back incomplete.": "وصلت الترجمة ناقصة. حاول مجدداً.",
+
     // ElevenLabs messages (speech.js)
     "ElevenLabs didn't accept the API key": "لم يقبل ElevenLabs مفتاح API",
     ". Check it in Settings.": ". تحقق منه في الإعدادات.",

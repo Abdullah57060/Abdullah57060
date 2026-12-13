@@ -100,6 +100,70 @@ Always remind that the content is educational and not a substitute for an in-per
     return full;
   }
 
+  /* Translate a list of English passages into Arabic with Claude. Returns an array of the same length. */
+  const TR_SYSTEM = `You translate physiotherapy and medical study material from English into clear Modern Standard Arabic for Arabic-speaking physiotherapy students and patients.
+Keep the meaning exact and complete; do not summarise, add or drop information.
+Keep numbers, units, abbreviations (ACL, MRI, ROM) and named areas (e.g. Brodmann area 44) as they are.
+The first time a technical term appears in a passage, write the Arabic term followed by the English term in brackets, e.g. التلفيف الجبهي السفلي (inferior frontal gyrus).
+You receive a JSON array of strings. Reply with only a JSON array of the Arabic translations: same length, same order, no other text.`;
+
+  async function translate(texts, onProgress) {
+    const key = PT.Store.getApiKey();
+    if (!key) throw new Error(T("Add your Claude API key in Settings to use the AI tutor."));
+    // Batch passages so each request stays well within the output limit.
+    const batches = [];
+    let cur = [], size = 0;
+    texts.forEach((x, i) => {
+      if (cur.length && size + x.length > 6000) { batches.push(cur); cur = []; size = 0; }
+      cur.push(i); size += x.length;
+    });
+    if (cur.length) batches.push(cur);
+    const out = new Array(texts.length).fill("");
+    let done = 0;
+    for (const idxs of batches) {
+      let res;
+      try {
+        res = await fetch(ENDPOINT, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-api-key": key,
+            "anthropic-version": "2026-10-21",
+            "anthropic-beta": "server-side-fallback-2026-07-01",
+            "anthropic-dangerous-direct-browser-access": "true"
+          },
+          body: JSON.stringify({
+            model: MODEL,
+            max_tokens: 16000,
+            output_config: { effort: "low" },
+            fallbacks: "default",
+            system: TR_SYSTEM,
+            messages: [{ role: "user", content: JSON.stringify(idxs.map((i) => texts[i])) }]
+          })
+        });
+      } catch (netErr) {
+        throw new Error(T("Couldn't reach the Claude API from this page. If you're viewing the app inside a hosted preview, network calls are blocked there; open your own copy of the app (see README) to use the AI tutor."));
+      }
+      if (!res.ok) {
+        let msg = res.status + " " + res.statusText;
+        try { const j = await res.json(); msg = (j.error && j.error.message) || msg; } catch (_) {}
+        if (res.status === 401) msg = T("Invalid API key. Check it in Settings.");
+        if (res.status === 429) msg = T("Rate limited — please wait a moment and try again.");
+        throw new Error(msg);
+      }
+      const j = await res.json();
+      if (j.stop_reason === "refusal") throw new Error(T("The AI declined this request. Try a different chapter or question."));
+      const txt = (j.content || []).filter((b) => b.type === "text").map((b) => b.text).join("");
+      let arr;
+      try { arr = JSON.parse(txt.slice(txt.indexOf("["), txt.lastIndexOf("]") + 1)); } catch (_) { arr = null; }
+      if (!Array.isArray(arr) || arr.length !== idxs.length) throw new Error(T("Translation came back incomplete."));
+      idxs.forEach((i, k) => (out[i] = String(arr[k] || "")));
+      done += idxs.length;
+      onProgress && onProgress(done / texts.length);
+    }
+    return out;
+  }
+
   /* Very small Markdown renderer (headings, bullets, numbered lists, bold, italics). Input is escaped first. */
   function md(src) {
     const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -120,5 +184,5 @@ Always remind that the content is educational and not a substitute for an in-per
     return out.join("\n");
   }
 
-  PT.AI = { stream, md, MODES, hasKey: () => !!PT.Store.getApiKey() };
+  PT.AI = { stream, translate, md, MODES, hasKey: () => !!PT.Store.getApiKey() };
 })();
