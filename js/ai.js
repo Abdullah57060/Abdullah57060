@@ -25,12 +25,15 @@ Always remind that the content is educational and not a substitute for an in-per
     audio: "Write a friendly spoken audio-lesson script (about 400–600 words) that teaches this chapter. No Markdown, no headings, no bullet points — just natural spoken paragraphs that will be read aloud."
   };
 
-  async function stream({ chapterTitle, bookTitle, text, mode, question, onText }) {
+  const T = (s) => (PT.t ? PT.t(s) : s);
+  const ARABIC_NOTE = "\n\nWrite your whole answer in clear Modern Standard Arabic (العربية الفصحى), whatever the language of the chapter. The first time you use a medical term, give the common English term in brackets after the Arabic, e.g. الرباط الصليبي الأمامي (ACL). Follow the requested format, translating any headings into Arabic.";
+
+  async function stream({ chapterTitle, bookTitle, text, mode, question, onText, lang }) {
     const key = PT.Store.getApiKey();
-    if (!key) throw new Error("Add your Claude API key in Settings to use the AI tutor.");
-    const task = question
+    if (!key) throw new Error(T("Add your Claude API key in Settings to use the AI tutor."));
+    const task = (question
       ? `Answer this question about the chapter: ${question}`
-      : MODES[mode] || MODES.explain;
+      : MODES[mode] || MODES.explain) + (lang === "ar" ? ARABIC_NOTE : "");
 
     let res;
     try {
@@ -57,14 +60,14 @@ Always remind that the content is educational and not a substitute for an in-per
       })
       });
     } catch (netErr) {
-      throw new Error("Couldn't reach the Claude API from this page. If you're viewing the app inside a hosted preview, network calls are blocked there; open your own copy of the app (see README) to use the AI tutor.");
+      throw new Error(T("Couldn't reach the Claude API from this page. If you're viewing the app inside a hosted preview, network calls are blocked there; open your own copy of the app (see README) to use the AI tutor."));
     }
 
     if (!res.ok) {
       let msg = res.status + " " + res.statusText;
       try { const j = await res.json(); msg = (j.error && j.error.message) || msg; } catch (_) {}
-      if (res.status === 401) msg = "Invalid API key. Check it in Settings.";
-      if (res.status === 429) msg = "Rate limited — please wait a moment and try again.";
+      if (res.status === 401) msg = T("Invalid API key. Check it in Settings.");
+      if (res.status === 429) msg = T("Rate limited — please wait a moment and try again.");
       throw new Error(msg);
     }
 
@@ -92,8 +95,8 @@ Always remind that the content is educational and not a substitute for an in-per
         }
       }
     }
-    if (stopReason === "refusal") throw new Error("The AI declined this request. Try a different chapter or question.");
-    if (stopReason === "max_tokens") full += "\n\n*(Response was cut off — try a smaller section.)*";
+    if (stopReason === "refusal") throw new Error(T("The AI declined this request. Try a different chapter or question."));
+    if (stopReason === "max_tokens") full += "\n\n" + T("*(Response was cut off — try a smaller section.)*");
     return full;
   }
 

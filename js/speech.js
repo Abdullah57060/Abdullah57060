@@ -36,6 +36,10 @@
   settings.elModel = settings.elModel || EL_MODELS[0].id;
   settings.elVoice = settings.elVoice || EL_DEFAULT_VOICES[0].voice_id;
 
+  const T = (s) => (PT.t ? PT.t(s) : s);
+  const ARABIC = /[\u0600-\u06FF]/g;
+  // A chunk counts as Arabic when it has more Arabic letters than Latin ones.
+  const isArabic = (s) => (String(s).match(ARABIC) || []).length > (String(s).match(/[A-Za-z]/g) || []).length;
   const elKey = () => localStorage.getItem(EL_KEY) || "";
   const elReady = () => settings.engine === "eleven" && !!elKey() && !!audio;
 
@@ -51,7 +55,7 @@
   function chunk(text, max) {
     // Short chunks avoid Chrome cutting off long utterances; ElevenLabs gets longer ones
     // for better flow and fewer requests.
-    const parts = String(text).replace(/\s+/g, " ").match(/[^.!?]+[.!?]*\s*/g) || [text];
+    const parts = String(text).replace(/\s+/g, " ").match(/[^.!?؟]+[.!?؟]*\s*/g) || [text];
     const out = [];
     let cur = "";
     for (const p of parts) {
@@ -81,7 +85,16 @@
     const item = queue[pos];
     const u = new SpeechSynthesisUtterance(item.text);
     u.rate = settings.rate;
-    const v = voices().find((x) => x.voiceURI === settings.voice);
+    const all = voices();
+    let v;
+    if (isArabic(item.text)) {
+      // Arabic text: the chosen Arabic voice, else any Arabic voice on the device.
+      v = all.find((x) => x.voiceURI === settings.arVoice) || all.find((x) => /^ar[-_]SA/i.test(x.lang)) || all.find((x) => /^ar\b/i.test(x.lang));
+      u.lang = v ? v.lang : "ar-SA";
+    } else {
+      v = all.find((x) => x.voiceURI === settings.voice);
+      if (!v && all.some((x) => x.default && /^ar\b/i.test(x.lang))) { v = all.find((x) => /^en\b/i.test(x.lang)); }
+    }
     if (v) { u.voice = v; u.lang = v.lang; }
     u.onend = () => { if (!playing) return; pos++; emit(); speakNext(); };
     u.onerror = (e) => { if (e.error !== "interrupted" && e.error !== "canceled") { pos++; speakNext(); } };
@@ -107,10 +120,10 @@
     let detail = "";
     try { const j = await res.json(); detail = (j.detail && (j.detail.message || j.detail.status || j.detail)) || ""; } catch { /* not JSON */ }
     detail = typeof detail === "string" ? detail : "";
-    if (res.status === 401) return new ElevenError("ElevenLabs didn't accept the API key" + (detail ? `: ${detail}` : ". Check it in Settings."), true);
-    if (res.status === 402 || /quota|credit/i.test(detail)) return new ElevenError("Your ElevenLabs credits have run out for this month.", true);
-    if (res.status === 429) return new ElevenError("ElevenLabs is busy (too many requests). Try again in a moment.", false);
-    return new ElevenError("ElevenLabs error " + res.status + (detail ? `: ${detail}` : ""), false);
+    if (res.status === 401) return new ElevenError(T("ElevenLabs didn't accept the API key") + (detail ? `: ${detail}` : T(". Check it in Settings.")), true);
+    if (res.status === 402 || /quota|credit/i.test(detail)) return new ElevenError(T("Your ElevenLabs credits have run out for this month."), true);
+    if (res.status === 429) return new ElevenError(T("ElevenLabs is busy (too many requests). Try again in a moment."), false);
+    return new ElevenError(T("ElevenLabs error ") + res.status + (detail ? `: ${detail}` : ""), false);
   }
 
   async function fetchClip(text, voiceId, modelId, key) {
@@ -127,10 +140,11 @@
       res = await fetch(`${EL_API}/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`, {
         method: "POST",
         headers: { "content-type": "application/json", "xi-api-key": key, accept: "audio/mpeg" },
-        body: JSON.stringify({ text, model_id: modelId })
+        // Flash v2.5 accepts a language hint, which helps short Arabic clips; other models detect it.
+        body: JSON.stringify(Object.assign({ text, model_id: modelId }, modelId === "eleven_flash_v2_5" && isArabic(text) ? { language_code: "ar" } : {}))
       });
     } catch {
-      throw new ElevenError("Couldn't reach ElevenLabs. Check your internet connection.", false);
+      throw new ElevenError(T("Couldn't reach ElevenLabs. Check your internet connection."), false);
     }
     if (!res.ok) throw await explain(res);
     const blob = await res.blob();
@@ -156,7 +170,7 @@
   }
 
   function fallBack(err) {
-    notice = err.message.replace(/[.!?]?$/, ".") + " Using the device voice instead.";
+    notice = err.message.replace(/[.!?؟]?$/, ".") + T(" Using the device voice instead.");
     engine = "device";
     // Re-split the rest of the narration into device-sized chunks.
     const rest = queue.slice(pos);
@@ -255,6 +269,7 @@
     if (audio && engine === "eleven") audio.playbackRate = r;
   }
   function setVoice(uri) { settings.voice = uri; save(); }
+  function setArabicVoice(uri) { settings.arVoice = uri; save(); }
   function setEngine(e) { settings.engine = e === "eleven" ? "eleven" : "device"; save(); }
   function setElevenVoice(id) { settings.elVoice = id; save(); }
   function setElevenModel(id) { settings.elModel = id; save(); }
@@ -277,7 +292,7 @@
       const list = (j.voices || []).map((v) => ({ voice_id: v.voice_id, name: v.name, labels: v.labels || {} }));
       return { voices: list.length ? list : EL_DEFAULT_VOICES, error: "" };
     } catch {
-      return { voices: EL_DEFAULT_VOICES, error: "Couldn't reach ElevenLabs. Check your internet connection." };
+      return { voices: EL_DEFAULT_VOICES, error: T("Couldn't reach ElevenLabs. Check your internet connection.") };
     }
   }
 
@@ -286,7 +301,7 @@
     if (window.caches) await caches.delete(CACHE);
   }
 
-  PT.Speech = { play, pause, stop, skip, setRate, setVoice, voices, settings, supported: !!synth || !!audio,
+  PT.Speech = { play, pause, stop, skip, setRate, setVoice, setArabicVoice, voices, settings, supported: !!synth || !!audio,
     deviceSupported: !!synth, onChange: (fn) => listeners.push(fn),
     setEngine, setElevenVoice, setElevenModel, setElevenKey, elevenKey: elKey, elevenVoices,
     elevenModels: EL_MODELS, clearSavedAudio, _buildQueue: buildQueue };

@@ -15,24 +15,25 @@
   <header class="topbar">
     <a href="#/library" class="brand"><span class="logo">PT</span><span>PT Library</span></a>
     <nav class="tabs" id="tabs">
-      <a href="#/library" data-tab="library">📚 Library</a>
-      <a href="#/exercises" data-tab="exercises">🏋️ Exercises</a>
-      <a href="#/diagnosis" data-tab="diagnosis">🩺 Diagnosis</a>
-      <a href="#/programme" data-tab="programme">📋 My Programme <span class="badge" id="prog-count"></span></a>
-      <a href="#/settings" data-tab="settings">⚙️ Settings</a>
+      <a href="#/library" data-tab="library" data-i18n>📚 Library</a>
+      <a href="#/exercises" data-tab="exercises" data-i18n>🏋️ Exercises</a>
+      <a href="#/diagnosis" data-tab="diagnosis" data-i18n>🩺 Diagnosis</a>
+      <a href="#/programme" data-tab="programme"><span data-i18n>📋 My Programme</span> <span class="badge" id="prog-count"></span></a>
+      <a href="#/settings" data-tab="settings" data-i18n>⚙️ Settings</a>
     </nav>
+    <button class="lang-btn" id="lang-btn" type="button" lang="ar">العربية</button>
   </header>
 
   <main id="view" class="view" tabindex="-1"></main>
 
-  <div id="player" class="player hidden" role="region" aria-label="Audio player">
-    <div class="player-info"><span class="pulse"></span><span id="player-label">Ready</span></div>
+  <div id="player" class="player hidden" role="region" aria-label="Audio player" data-i18n-aria="Audio player">
+    <div class="player-info"><span class="pulse"></span><span id="player-label" data-i18n>Ready</span></div>
     <div class="player-controls">
-      <button id="pl-prev" title="Back">⏮</button>
-      <button id="pl-pause" title="Pause / resume">⏸</button>
-      <button id="pl-next" title="Skip">⏭</button>
-      <button id="pl-stop" title="Stop">⏹</button>
-      <label class="rate">Speed
+      <button id="pl-prev" title="Back" data-i18n-title="Back">⏮</button>
+      <button id="pl-pause" title="Pause / resume" data-i18n-title="Pause / resume">⏸</button>
+      <button id="pl-next" title="Skip" data-i18n-title="Skip">⏭</button>
+      <button id="pl-stop" title="Stop" data-i18n-title="Stop">⏹</button>
+      <label class="rate"><span data-i18n>Speed</span>
         <select id="pl-rate">
           <option value="0.8">0.8×</option><option value="1">1×</option><option value="1.2">1.2×</option><option value="1.5">1.5×</option><option value="1.8">1.8×</option>
         </select>
@@ -42,11 +43,12 @@
   </div>
 
   <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
-    <div class="modal-card"><button class="modal-close" id="modal-close" aria-label="Close">✕</button><div id="modal-body"></div></div>
+    <div class="modal-card"><button class="modal-close" id="modal-close" aria-label="Close" data-i18n-aria="Close">✕</button><div id="modal-body"></div></div>
   </div>
 
-  <footer class="foot">Educational tool — not a substitute for assessment by a qualified clinician. In an emergency call your local emergency number.</footer>
+  <footer class="foot" data-i18n>Educational tool — not a substitute for assessment by a qualified clinician. In an emergency call your local emergency number.</footer>
 
+  <script src="js/i18n.js"></script>
   <script src="js/data/exercises.js"></script>
   <script src="js/data/conditions.js"></script>
   <script src="js/data/glossary.js"></script>

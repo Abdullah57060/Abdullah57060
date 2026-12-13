@@ -35,6 +35,14 @@ Add a Claude API key in **Settings** to get in-depth explanations of any chapter
 
 > ⚠️ **This is an educational tool.** It does not replace assessment by a qualified clinician.
 
+
+### العربية (Arabic)
+
+- Tap **العربية** in the top bar, or choose a language in **Settings**. The whole interface switches to Arabic with a right-to-left layout, and phones set to Arabic open it in Arabic automatically.
+- **Arabic books** are split into chapters (الفصل الأول، الباب 2…), summarised, turned into key points and quizzes, and read aloud with an Arabic voice.
+- **Arabic voice:** Arabic text is read with your device's Arabic voice and English text with the English voice. You can pick both in Settings. On iPhone you can add better Arabic voices in Settings → Accessibility → Spoken Content → Voices → Arabic. ElevenLabs voices also speak Arabic.
+- **AI tutor:** with the app in Arabic, explanations, exam questions and audio lessons are written in Arabic, even for English books.
+- The built-in exercise and condition library is still in English.
 ## Run it
 
 ```bash
@@ -65,6 +73,7 @@ index.html            App shell
 css/styles.css        Styles (light and dark mode, print-friendly programme)
 js/app.js             Router and views (library, reader, exercises, diagnosis, programme, settings)
 js/summarizer.js      Offline summary, key points, keywords, glossary, quiz and chapter detection
+js/i18n.js            Interface language (English / Arabic, right-to-left)
 js/speech.js          Audio narration (device voice or ElevenLabs)
 js/importer.js        PDF, TXT and HTML import
 js/store.js           IndexedDB and localStorage persistence

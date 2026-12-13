@@ -5,7 +5,17 @@
 
   const STOP = new Set(("a about above after again against all also am an and any are aren't as at be because been before being below between both but by can can't cannot could couldn't did didn't do does doesn't doing don't down during each few for from further had hadn't has hasn't have haven't having he he'd he'll he's her here here's hers herself him himself his how how's i i'd i'll i'm i've if in into is isn't it it's its itself let's me more most mustn't my myself no nor not of off on once only or other ought our ours ourselves out over own same shan't she she'd she'll she's should shouldn't so some such than that that's the their theirs them themselves then there there's these they they'd they'll they're they've this those through to too under until up very was wasn't we we'd we'll we're we've were weren't what what's when when's where where's which while who who's whom why why's with won't would wouldn't you you'd you'll you're you've your yours yourself yourselves may might must will shall often usually typically called such however also one two three first second within without per via e.g i.e etc much many well use used using include includes including like can may become becomes based new commonly common chapter part section people person patients patient").split(/\s+/));
 
+  // Common Arabic function words (compared after removing diacritics).
+  ("في من إلى الى على عن مع أن ان إن كان كانت يكون تكون هذا هذه ذلك تلك التي الذي الذين هو هي هم هن نحن أنت انت ما لا لم لن قد ثم أو او بل كل بعض غير بين عند حتى إذا اذا كما أي اي أيضا ايضا وهو وهي وقد ولا وفي ومن لكن لدى منذ خلال حول ضد تحت فوق بعد قبل حيث مثل عدة كثير جدا يتم تم يمكن وهذا وهذه والتي والذي عليه عليها فيه فيها منه منها إليه اليه له لها لهم به بها الفصل الباب القسم المريض المرضى").split(/\s+/).forEach((w) => STOP.add(w));
+  const AR = "\u0621-\u064A\u0671-\u06D3"; // Arabic letters
+  const AR_MARKS = /[\u064B-\u0652\u0670\u0640]/g; // diacritics (tashkeel) and tatweel
+  const WORD_RE = new RegExp("[a-z" + AR + "][a-z" + AR + "'-]+", "g");
+  const isArabic = (t) => (String(t).match(new RegExp("[" + AR + "]", "g")) || []).length > (String(t).match(/[A-Za-z]/g) || []).length;
+  // Word boundaries that also work for Arabic (\b only knows ASCII letters).
+  const B1 = "(?<![\\p{L}\\p{N}])", B2 = "(?![\\p{L}\\p{N}])";
+  const AR_SIGNALS = /(يجب|ينبغي|يوصى|يُوصى|توصي|ننصح|من المهم|مهم|أساسي|الأهم|أفضل|الأدلة|دليل|تشخيص|إحالة|تجنب|تجنّب|طوارئ|فعال|فعّال|الخط الأول|علامة مميزة)/;
   const SIGNALS = /\b(should|must|recommended|recommend|key|essential|important|most|first-line|hallmark|best|strongly|evidence|diagnos|refer|avoid|emergency|predict|effective|core)\w*/i;
+  const signal = (t) => SIGNALS.test(t) || AR_SIGNALS.test(t.replace(AR_MARKS, ""));
 
   function normalise(text) {
     return String(text || "")
@@ -28,17 +38,17 @@
     paragraphs(text).forEach((para, pIdx) => {
       const parts = para
         .replace(/\b(e\.g|i\.e|etc|vs|Dr|Mr|Mrs|Ms|Fig|approx)\./gi, "$1\u0000")
-        .split(/(?<=[.!?])\s+(?=["'(\[]?[A-Z0-9])/);
+        .split(new RegExp("(?<=[.!?؟])\\s+(?=[\"'(\\[«]?[A-Z0-9" + AR + "\u0660-\u0669])"));
       parts.forEach((s, i) => {
         const clean = s.replace(/\u0000/g, ".").trim();
-        if (clean.length >= 25 && /[a-z]/i.test(clean)) out.push({ text: clean, para: pIdx, posInPara: i });
+        if (clean.length >= 25 && new RegExp("[a-z" + AR + "]", "i").test(clean)) out.push({ text: clean, para: pIdx, posInPara: i });
       });
     });
     return out;
   }
 
   function tokens(text) {
-    return (text.toLowerCase().match(/[a-z][a-z'-]+/g) || [])
+    return (text.toLowerCase().replace(AR_MARKS, "").match(WORD_RE) || [])
       .map((w) => w.replace(/'s$/, ""))
       .filter((w) => w.length > 2 && !STOP.has(w));
   }
@@ -68,7 +78,7 @@
       score = score / Math.pow(Math.max(tk.length, 4), 0.6);
       if (s.posInPara === 0) score *= 1.25; // topic sentences
       if (idx === 0) score *= 1.15;
-      if (SIGNALS.test(s.text)) score *= 1.2;
+      if (signal(s.text)) score *= 1.2;
       if (s.text.length > 320) score *= 0.75;
       if (looksLikeHeading(s.text)) score *= 0.1; // title lines, running headers, author lines
       s.score = score;
@@ -89,7 +99,7 @@
   }
 
   function keyPoints(text, max = 6) {
-    const sents = rankSentences(text).filter((s) => SIGNALS.test(s.text) && !looksLikeHeading(s.text));
+    const sents = rankSentences(text).filter((s) => signal(s.text) && !looksLikeHeading(s.text));
     return sents
       .sort((a, b) => b.score - a.score)
       .slice(0, max)
@@ -102,7 +112,7 @@
     const docTokens = tokens(text);
     const tf = freq(docTokens);
     // bigrams
-    const words = (text.toLowerCase().match(/[a-z][a-z'-]+/g) || []).map((w) => w.replace(/'s$/, ""));
+    const words = (text.toLowerCase().replace(AR_MARKS, "").match(WORD_RE) || []).map((w) => w.replace(/'s$/, ""));
     for (let i = 0; i < words.length - 1; i++) {
       const a = words[i], b = words[i + 1];
       if (a.length > 2 && b.length > 2 && !STOP.has(a) && !STOP.has(b)) {
@@ -110,7 +120,7 @@
         tf.set(k, (tf.get(k) || 0) + 1.6);
       }
     }
-    const docs = corpus.map((t) => t.toLowerCase());
+    const docs = corpus.map((t) => t.toLowerCase().replace(AR_MARKS, ""));
     const N = docs.length + 1;
     const scored = [];
     for (const [term, c] of tf) {
@@ -167,24 +177,26 @@
     const qs = [];
     for (const s of sents) {
       if (qs.length >= max) break;
-      const lower = s.text.toLowerCase();
+      const plain = s.text.replace(AR_MARKS, "");
+      const lower = plain.toLowerCase();
       let answer = null;
       for (const g of gloss) {
         const a = g.aliases.find((al) => al.length > 3 && new RegExp("\\b" + escapeRe(al) + "\\b").test(lower));
         if (a && !overlaps(a)) { answer = a; break; }
       }
-      if (!answer) answer = kws.find((k) => k.length > 4 && !overlaps(k) && new RegExp("\\b" + escapeRe(k) + "\\b").test(lower));
+      if (!answer) answer = kws.find((k) => k.length > 4 && !overlaps(k) && new RegExp(B1 + escapeRe(k) + B2, "u").test(lower));
       if (!answer) continue;
       used.add(answer);
-      const re = new RegExp("\\b" + escapeRe(answer) + "\\b", "i");
-      const original = s.text.match(re)[0];
-      qs.push({ question: s.text.replace(re, "_____"), answer: original });
+      const re = new RegExp(B1 + escapeRe(answer) + B2, "iu");
+      const original = plain.match(re)[0];
+      qs.push({ question: plain.replace(re, "_____"), answer: original });
     }
     return qs;
   }
 
   const NUM_WORDS = "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty";
-  const HEADING_RE = new RegExp("^\\s*(chapter|part|section|unit|lesson|module)\\s+(\\d+|[ivxlc]+|" + NUM_WORDS + ")\\b.*$", "gim");
+  const AR_ORD = "الأول|الاول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر|الحادي عشر|الثاني عشر|الثالث عشر|الرابع عشر|الخامس عشر";
+  const HEADING_RE = new RegExp("^[ \\t]*(?:(?:chapter|part|section|unit|lesson|module)\\s+(?:\\d+|[ivxlc]+|" + NUM_WORDS + ")\\b|(?:الفصل|الباب|الوحدة|الجزء|الدرس|القسم|المحاضرة)[ \\t]+(?:\\d+|[\u0660-\u0669]+|" + AR_ORD + ")(?![\\p{L}])).*$", "gimu");
 
   /* Headings such as "1 The Bobath Concept" or "2. Assessment" on their own line, numbered in order.
      Lines close together (a table of contents) are skipped by requiring real text between headings. */
@@ -234,7 +246,7 @@
     if (filtered.length >= 2) {
       const chapters = [];
       const pre = text.slice(0, filtered[0].idx).trim();
-      if (pre.split(/\s+/).length > 150) chapters.push({ title: "Introduction", text: pre });
+      if (pre.split(/\s+/).length > 150) chapters.push({ title: isArabic(pre) ? "مقدمة" : "Introduction", text: pre });
       filtered.forEach((h, i) => {
         const end = i + 1 < filtered.length ? filtered[i + 1].idx : text.length;
         const body = text.slice(h.idx + h.title.length, end).trim();
@@ -255,7 +267,8 @@
       cur.push(p); count += wc;
     }
     if (cur.length) chunks.push(cur.join("\n\n"));
-    return chunks.map((c, i) => ({ title: chunks.length === 1 ? "Full text" : "Part " + (i + 1) + ": " + previewTitle(c), text: c }));
+    const ar = isArabic(text);
+    return chunks.map((c, i) => ({ title: chunks.length === 1 ? (ar ? "النص الكامل" : "Full text") : (ar ? "الجزء " : "Part ") + (i + 1) + ": " + previewTitle(c), text: c }));
   }
 
   function wordCount(text) {
@@ -276,6 +289,6 @@
     };
   }
 
-  PT.Summarizer = { normalise, paragraphs, splitSentences, tokens, summarize, keyPoints, keywords, glossaryMatches, crossLinks, quiz, splitChapters, analyse, wordCount };
+  PT.Summarizer = { isArabic, normalise, paragraphs, splitSentences, tokens, summarize, keyPoints, keywords, glossaryMatches, crossLinks, quiz, splitChapters, analyse, wordCount };
   if (typeof module !== "undefined") module.exports = PT.Summarizer;
 })(typeof window !== "undefined" ? window : globalThis);

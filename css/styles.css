@@ -33,7 +33,7 @@ html, body { overflow-x: clip; }
 h1, h2, h3, p, li, dd, summary { overflow-wrap: anywhere; }
 a { color: var(--brand); }
 h1, h2, h3, h4 { line-height: 1.25; margin: 0 0 .5em; }
-.refs { padding-left: 18px; margin: 6px 0; }
+.refs { padding-inline-start: 18px; margin: 6px 0; }
 .refs li { margin-bottom: 4px; color: var(--muted); }
 
 
@@ -110,6 +110,8 @@ textarea { width: 100%; min-height: 200px; resize: vertical; }
 .toc-current { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .toc summary::after { content: "▾ Show chapters"; font-size: .8rem; color: var(--brand); font-weight: 600; }
 .toc[open] summary::after { content: "▴ Hide chapters"; }
+html[lang="ar"] .toc summary::after { content: "▾ عرض الفصول"; }
+html[lang="ar"] .toc[open] summary::after { content: "▴ إخفاء الفصول"; }
 .toc-list { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 6px; }
 @media (max-width: 860px) {
   .reader { grid-template-columns: minmax(0, 1fr); gap: 12px; }
@@ -158,7 +160,7 @@ textarea { width: 100%; min-height: 200px; resize: vertical; }
 .sym-list label.rf { color: var(--danger); }
 .sym-list input { margin-top: 5px; }
 .dx-result { margin-bottom: 14px; }
-.dx-result.refer { border-left: 4px solid var(--danger); }
+.dx-result.refer { border-inline-start: 4px solid var(--danger); }
 .meter { height: 8px; background: var(--line); border-radius: 6px; overflow: hidden; margin: 8px 0; }
 .meter > div { height: 100%; background: linear-gradient(90deg, var(--brand-2), var(--brand)); }
 .dx-result details summary { cursor: pointer; color: var(--brand); font-weight: 600; margin-top: 6px; }
@@ -190,7 +192,7 @@ textarea { width: 100%; min-height: 200px; resize: vertical; }
 /* Modal */
 .modal { position: fixed; inset: 0; background: rgba(5, 20, 20, .55); z-index: 40; display: grid; place-items: center; padding: 16px; }
 .modal-card { background: var(--card); border-radius: 18px; max-width: 720px; width: 100%; max-height: 90vh; overflow: auto; padding: 24px; position: relative; }
-.modal-close { position: absolute; top: 12px; right: 12px; border: 0; background: var(--bg); border-radius: 50%; width: 34px; height: 34px; cursor: pointer; }
+.modal-close { position: absolute; top: 12px; inset-inline-end: 12px; border: 0; background: var(--bg); border-radius: 50%; width: 34px; height: 34px; cursor: pointer; }
 
 .toast { position: fixed; top: 76px; left: 50%; transform: translateX(-50%); z-index: 50; background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; max-width: 90%; }
 
@@ -201,6 +203,14 @@ textarea { width: 100%; min-height: 200px; resize: vertical; }
 }
 
 /* Phones: compact header with one scrolling row of tabs */
+/* Language switch and right-to-left (Arabic) layout */
+.lang-btn { margin-inline-start: auto; flex-shrink: 0; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: .9rem; cursor: pointer; }
+.lang-btn:hover { background: var(--brand-soft); }
+html[dir="rtl"] body { font-family: system-ui, -apple-system, "Segoe UI", Tahoma, "Geeza Pro", "Noto Naskh Arabic", "Noto Sans Arabic", Roboto, sans-serif; line-height: 1.8; }
+/* Mixed Arabic/English text: each paragraph takes the direction of its own first letter. */
+html[dir="rtl"] :is(p, li, dd, dt, h1, h2, h3, h4, .small, .chip, label > span, .summary-text p, .fulltext p) { unicode-bidi: plaintext; text-align: start; }
+[dir="rtl"] .toc-list a { text-align: start; }
+
 @media (max-width: 600px) {
   body { font-size: 15.5px; }
   h1 { font-size: 1.35rem; }
