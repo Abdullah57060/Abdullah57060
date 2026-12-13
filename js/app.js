@@ -80,7 +80,10 @@
     $("#pl-prev").onclick = () => PT.Speech.skip(-1);
     $("#pl-rate").value = String(PT.Speech.settings.rate);
     $("#pl-rate").onchange = (e) => PT.Speech.setRate(parseFloat(e.target.value));
+    let shownNotice = "";
     PT.Speech.onChange((s) => {
+      if (s.notice && s.notice !== shownNotice) toast(s.notice);
+      shownNotice = s.notice;
       $("#player").classList.toggle("hidden", !s.playing);
       $("#player-label").textContent = (s.paused ? "Paused — " : "Playing — ") + (s.current || "");
       $("#pl-pause").textContent = s.paused ? "▶" : "⏸";
@@ -561,10 +564,22 @@
       <h1>Settings</h1>
       <div class="card" style="margin-bottom:16px">
         <h3>🔊 Audio narration</h3>
-        ${PT.Speech.supported ? `<p class="small muted">Uses your device's built-in voices — free and offline on most devices.</p>
-          <div class="row"><label>Voice <select id="st-voice"><option value="">Default</option>${voices.map((v) => `<option value="${esc(v.voiceURI)}" ${PT.Speech.settings.voice === v.voiceURI ? "selected" : ""}>${esc(v.name)} (${esc(v.lang)})</option>`).join("")}</select></label>
-          <label>Speed <select id="st-rate">${[0.8, 1, 1.2, 1.5, 1.8].map((r) => `<option ${PT.Speech.settings.rate == r ? "selected" : ""}>${r}</option>`).join("")}</select></label>
-          <button class="btn" id="st-test">Test voice</button></div>` : `<p class="alert warn">This browser doesn't support speech synthesis.</p>`}
+        <div class="row"><label><input type="radio" name="st-engine" value="device" ${PT.Speech.settings.engine !== "eleven" ? "checked" : ""}> Device voice (free, works offline)</label>
+          <label><input type="radio" name="st-engine" value="eleven" ${PT.Speech.settings.engine === "eleven" ? "checked" : ""}> ElevenLabs (natural voices)</label></div>
+        <div id="st-device" class="${PT.Speech.settings.engine === "eleven" ? "hidden" : ""}">
+          ${PT.Speech.deviceSupported ? `<div class="row"><label>Voice <select id="st-voice"><option value="">Default</option>${voices.map((v) => `<option value="${esc(v.voiceURI)}" ${PT.Speech.settings.voice === v.voiceURI ? "selected" : ""}>${esc(v.name)} (${esc(v.lang)})</option>`).join("")}</select></label></div>` : `<p class="alert warn">This browser has no built-in voices.</p>`}
+        </div>
+        <div id="st-eleven" class="${PT.Speech.settings.engine === "eleven" ? "" : "hidden"}">
+          <p class="small muted">Paste an API key from <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noopener">ElevenLabs → Developers → API keys</a>. The free plan includes 10,000 credits a month, roughly 10–20 minutes of audio. The key is stored only in this browser and sent only to ElevenLabs. Audio you've already heard is saved on this device, so replaying it is free.</p>
+          <div class="row"><input type="password" id="st-el-key" placeholder="ElevenLabs API key" value="${esc(PT.Speech.elevenKey())}" style="flex:1" autocomplete="off">
+            <button class="btn primary" id="st-el-save">Save</button><button class="btn danger" id="st-el-clear">Remove</button></div>
+          <div class="row"><label>Voice <select id="st-el-voice"><option>Loading…</option></select></label>
+            <label>Quality <select id="st-el-model">${PT.Speech.elevenModels.map((m) => `<option value="${m.id}" ${PT.Speech.settings.elModel === m.id ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select></label></div>
+          <p class="small" id="st-el-msg"></p>
+          <button class="btn" id="st-el-clearcache">Delete saved audio</button>
+        </div>
+        <div class="row"><label>Speed <select id="st-rate">${[0.8, 1, 1.2, 1.5, 1.8].map((r) => `<option ${PT.Speech.settings.rate == r ? "selected" : ""}>${r}</option>`).join("")}</select></label>
+          <button class="btn" id="st-test">Test voice</button></div>
       </div>
       <div class="card">
         <h3>✨ AI Tutor (optional)</h3>
@@ -578,12 +593,44 @@
         <p class="small muted">Your books, progress and programme are stored locally in this browser.</p>
         <button class="btn danger" id="st-reset">Reset progress & programme</button>
       </div>`;
-    if (PT.Speech.supported) {
+    const elMsg = (m) => { $("#st-el-msg").textContent = m; };
+    async function loadElevenVoices() {
+      const sel = $("#st-el-voice");
+      const { voices: list, error } = await PT.Speech.elevenVoices();
+      if (!document.body.contains(sel)) return;
+      if (list.length && !list.some((v) => v.voice_id === PT.Speech.settings.elVoice)) PT.Speech.setElevenVoice(list[0].voice_id);
+      sel.innerHTML = list.map((v) => {
+        const extra = [v.labels.accent, v.labels.gender].filter(Boolean).join(", ");
+        return `<option value="${esc(v.voice_id)}" ${PT.Speech.settings.elVoice === v.voice_id ? "selected" : ""}>${esc(v.name)}${extra ? " (" + esc(extra) + ")" : ""}</option>`;
+      }).join("");
+      if (error) elMsg(error);
+    }
+    document.querySelectorAll('input[name="st-engine"]').forEach((r) => (r.onchange = (e) => {
+      PT.Speech.stop();
+      PT.Speech.setEngine(e.target.value);
+      $("#st-device").classList.toggle("hidden", e.target.value === "eleven");
+      $("#st-eleven").classList.toggle("hidden", e.target.value !== "eleven");
+      if (e.target.value === "eleven" && !PT.Speech.elevenKey()) elMsg("Add your ElevenLabs API key to use these voices. Until then the device voice is used.");
+    }));
+    if (PT.Speech.deviceSupported) {
       $("#st-voice").onchange = (e) => PT.Speech.setVoice(e.target.value);
-      $("#st-rate").onchange = (e) => { PT.Speech.setRate(parseFloat(e.target.value)); $("#pl-rate").value = e.target.value; };
-      $("#st-test").onclick = () => listen([{ label: "", text: "Welcome to your physical therapy library. Let's learn together." }]);
       if (!voices.length) speechSynthesis.onvoiceschanged = () => { speechSynthesis.onvoiceschanged = null; if (location.hash === "#/settings") renderSettings(); };
     }
+    $("#st-rate").onchange = (e) => { PT.Speech.setRate(parseFloat(e.target.value)); $("#pl-rate").value = e.target.value; };
+    $("#st-test").onclick = () => listen([{ label: "", text: "Welcome to your physical therapy library. Let's learn together." }]);
+    $("#st-el-save").onclick = async () => {
+      const k = $("#st-el-key").value.trim();
+      PT.Speech.setElevenKey(k);
+      if (k) { PT.Speech.setEngine("eleven"); document.querySelector('input[name="st-engine"][value="eleven"]').checked = true; }
+      elMsg(k ? "Saved. Checking the key…" : "Key removed.");
+      await loadElevenVoices();
+      if (k && $("#st-el-msg").textContent === "Saved. Checking the key…") elMsg("Saved. Tap Test voice to hear it.");
+    };
+    $("#st-el-clear").onclick = () => { PT.Speech.setElevenKey(""); $("#st-el-key").value = ""; elMsg("Key removed. The device voice will be used."); loadElevenVoices(); };
+    $("#st-el-voice").onchange = (e) => PT.Speech.setElevenVoice(e.target.value);
+    $("#st-el-model").onchange = (e) => PT.Speech.setElevenModel(e.target.value);
+    $("#st-el-clearcache").onclick = async () => { await PT.Speech.clearSavedAudio(); elMsg("Saved audio deleted."); };
+    loadElevenVoices();
     $("#st-save").onclick = () => { PT.Store.setApiKey($("#st-key").value.trim()); $("#st-msg").textContent = "Saved. Open any chapter → AI Tutor tab."; };
     $("#st-clear").onclick = () => { PT.Store.setApiKey(""); $("#st-key").value = ""; $("#st-msg").textContent = "Key removed."; };
     $("#st-reset").onclick = async () => {

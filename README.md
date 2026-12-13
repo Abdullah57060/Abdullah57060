@@ -13,7 +13,7 @@ A browser-based physical therapy library that **explains any book** and includes
   - **Explanation:** a plain-language glossary of the technical terms the chapter uses. Terms are also underlined in the text, and hovering shows their meaning.
   - **Quiz:** fill-in-the-blank questions with checking.
   - **Exercises & Dx:** links to the exercises and conditions the chapter mentions.
-  - **Audio:** spoken narration of the summary, key points, term explanations or whole chapter. It has pause, skip and speed controls, and you can choose the voice.
+  - **Audio:** spoken narration of the summary, key points, term explanations or whole chapter. It has pause, skip and speed controls, and you can choose the voice. By default it uses your device's free built-in voice. For natural-sounding voices, add an [ElevenLabs](https://elevenlabs.io) API key in **Settings → Audio narration**; the free plan covers roughly 10–20 minutes a month. The key stays in your browser, audio you've already heard is saved on your device so replaying it costs nothing, and if ElevenLabs fails the app switches back to the device voice.
 - Your reading progress is tracked per chapter.
 
 ### ✨ AI Tutor (optional)
@@ -65,7 +65,7 @@ index.html            App shell
 css/styles.css        Styles (light and dark mode, print-friendly programme)
 js/app.js             Router and views (library, reader, exercises, diagnosis, programme, settings)
 js/summarizer.js      Offline summary, key points, keywords, glossary, quiz and chapter detection
-js/speech.js          Audio narration (Web Speech API)
+js/speech.js          Audio narration (device voice or ElevenLabs)
 js/importer.js        PDF, TXT and HTML import
 js/store.js           IndexedDB and localStorage persistence
 js/ai.js              Optional Claude AI tutor (streaming)
